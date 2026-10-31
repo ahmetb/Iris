@@ -22,9 +22,10 @@ enum CameraError: Error, LocalizedError {
     }
 }
 
-// Mutable session state (captureSession, videoDevice, videoInput) is confined
-// to `sessionQueue`, so cross-thread access from the @Sendable dispatch
-// closures is safe by construction.
+// Threading: captureSession, videoDevice, and videoInput are only touched on
+// `sessionQueue`. `currentDevice` is a main-thread copy of videoDevice for UI
+// code. `previewLayer` is written once during setup() and only read after
+// setup() returns. @unchecked Sendable relies on these rules being followed.
 final class CameraManager: NSObject, @unchecked Sendable {
 
     // MARK: - Properties
@@ -40,8 +41,17 @@ final class CameraManager: NSObject, @unchecked Sendable {
     private let sessionQueue = DispatchQueue(label: "com.iris.app.camera.session")
 
     var previewLayer: AVCaptureVideoPreviewLayer?
-    var isSessionRunning: Bool { captureSession?.isRunning ?? false }
-    var currentDevice: AVCaptureDevice? { videoDevice }
+
+    /// The active camera, for UI. Main thread only.
+    private(set) var currentDevice: AVCaptureDevice?
+
+    /// Records a device change on `sessionQueue` and mirrors it to the main thread.
+    private func setVideoDevice(_ device: AVCaptureDevice) {
+        videoDevice = device
+        DispatchQueue.main.async { [weak self] in
+            self?.currentDevice = device
+        }
+    }
 
     // MARK: - Init
     override init() {
@@ -221,7 +231,7 @@ final class CameraManager: NSObject, @unchecked Sendable {
 
         // Store references
         self.captureSession = session
-        self.videoDevice = videoDevice
+        setVideoDevice(videoDevice)
         self.videoInput = input
         self.previewLayer = previewLayer
     }
@@ -297,36 +307,34 @@ final class CameraManager: NSObject, @unchecked Sendable {
             session.removeInput(oldInput)
         }
 
-        // Add new input
+        // Add new input. Any failure falls through to a single restore path so
+        // the configuration is committed and the session restarted exactly once.
+        var failure: Error?
         do {
             let newInput = try AVCaptureDeviceInput(device: device)
-            guard session.canAddInput(newInput) else {
-                // Try to restore old input
-                if let oldInput = videoInput, session.canAddInput(oldInput) {
-                    session.addInput(oldInput)
-                }
-                session.commitConfiguration()
-                if wasRunning { session.startRunning() }
-                throw CameraError.cannotAddInput
+            if session.canAddInput(newInput) {
+                session.addInput(newInput)
+                setVideoDevice(device)
+                videoInput = newInput
+            } else {
+                failure = CameraError.cannotAddInput
             }
-            session.addInput(newInput)
-            session.commitConfiguration()
-
-            // Update references
-            self.videoDevice = device
-            self.videoInput = newInput
         } catch {
-            // Couldn't create the input at all — restore the old one if possible.
-            if let oldInput = videoInput, session.canAddInput(oldInput) {
-                session.addInput(oldInput)
-            }
-            session.commitConfiguration()
-            if wasRunning { session.startRunning() }
-            throw error
+            failure = error
         }
+
+        if failure != nil, let oldInput = videoInput, session.canAddInput(oldInput) {
+            session.addInput(oldInput)
+        }
+
+        session.commitConfiguration()
 
         if wasRunning {
             session.startRunning()
+        }
+
+        if let failure {
+            throw failure
         }
     }
 }
