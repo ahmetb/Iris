@@ -82,12 +82,6 @@ class PreferencesManager {
         }
     }
 
-    // Keep the mirror on screen by default for users who work in other apps alongside it.
-    var hideOnClick: Bool {
-        get { defaults.bool(forKey: Keys.hideOnClick) }
-        set { defaults.set(newValue, forKey: Keys.hideOnClick) }
-    }
-
     // MARK: - Mirror View
     var mirrorView: Bool {
         get {
@@ -99,6 +93,16 @@ class PreferencesManager {
         }
         set {
             defaults.set(newValue, forKey: Keys.mirrorView)
+        }
+    }
+
+    // MARK: - Hide on Click
+    var hideOnClick: Bool {
+        get {
+            defaults.bool(forKey: Keys.hideOnClick)
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.hideOnClick)
         }
     }
 

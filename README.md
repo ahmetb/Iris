@@ -96,8 +96,7 @@ The built application will be located at `Iris/build/Release/Iris.app`.
 5. Right-click the icon (or click and hold) to access:
    - Camera selection
    - Mirror View toggle
-   - **Hide on Click**: Hide the mirror when you click outside it. This is off by default.
-     You can also right-click the mirror to change it. Iris remembers your choice.
+   - Hide on Click toggle
    - Launch at login setting
    - Quit option
 

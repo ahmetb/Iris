@@ -12,13 +12,7 @@ Create a custom NSWindow that displays the camera feed in a circular shape, rema
 - Clean visual appearance
 
 ## Hide on Click
-
-Keep the mirror visible by default. Both context menus share a saved toggle.
-When enabled, observe presses in other apps only while the mirror is visible.
-Let the other app handle the click normally.
-Hide the window and stop capture even if the camera is still starting. A press in a
-transparent corner also dismisses the mirror. Keep the rim available for resizing,
-the center for dragging, and the menu bar button for toggling and settings.
+When enabled from the context menu (off by default), a press outside the circle hides the window and stops the camera. A global mouse-down monitor is installed while the window is visible, and presses in the transparent corners are handled in `mouseDown`.
 
 ## Architecture
 

@@ -3,9 +3,9 @@ import AVFoundation
 
 class CircularWindow: NSWindow {
 
-    private var outsideClickMonitor: Any?
     private let circularView: ResizableCircularView
     private var cameraManager: CameraManager
+    private var outsideClickMonitor: Any?
 
     // Menu provider for right-click context menu
     var menuProvider: (() -> NSMenu?)?
@@ -65,8 +65,17 @@ class CircularWindow: NSWindow {
 
     func show() {
         self.orderFrontRegardless()
-        updateClickMonitor()
         cameraManager.startSession()
+
+        if outsideClickMonitor == nil {
+            outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+                matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+            ) { [weak self] _ in
+                if PreferencesManager.shared.hideOnClick {
+                    self?.hide()
+                }
+            }
+        }
 
         // Apply mirror setting
         circularView.setMirrored(PreferencesManager.shared.mirrorView)
@@ -74,41 +83,12 @@ class CircularWindow: NSWindow {
 
     func hide() {
         self.orderOut(nil)
-        updateClickMonitor()
         cameraManager.stopSession()
-    }
 
-    func updateClickMonitor() {
-        guard isVisible && PreferencesManager.shared.hideOnClick else {
-            if let outsideClickMonitor {
-                NSEvent.removeMonitor(outsideClickMonitor)
-                self.outsideClickMonitor = nil
-            }
-            return
+        if let outsideClickMonitor {
+            NSEvent.removeMonitor(outsideClickMonitor)
+            self.outsideClickMonitor = nil
         }
-
-        // The floating window need not take focus, so resigning key status misses outside clicks.
-        guard outsideClickMonitor == nil else { return }
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        ) { [weak self] _ in
-            self?.hide()
-        }
-    }
-
-    override func sendEvent(_ event: NSEvent) {
-        // AppKit may deliver presses in the transparent corners to Iris itself.
-        switch event.type {
-        case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-            let point = circularView.convert(event.locationInWindow, from: nil)
-            if PreferencesManager.shared.hideOnClick && !circularView.containsMirror(point) {
-                hide()
-                return
-            }
-        default:
-            break
-        }
-        super.sendEvent(event)
     }
 
     func setMirrored(_ mirrored: Bool) {
@@ -216,10 +196,6 @@ class ResizableCircularView: CircularContentView {
     }
 
     // MARK: - Hit Testing
-    func containsMirror(_ point: CGPoint) -> Bool {
-        isPointInsideCircle(point) || isPointNearEdge(point)
-    }
-
     private func isPointNearEdge(_ localPoint: CGPoint) -> Bool {
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         let radius = min(bounds.width, bounds.height) / 2
@@ -308,6 +284,8 @@ class ResizableCircularView: CircularContentView {
             mode = .dragging
             dragStartMouseLocation = NSEvent.mouseLocation
             dragStartWindowOrigin = window.frame.origin
+        } else if PreferencesManager.shared.hideOnClick {
+            (window as? CircularWindow)?.hide()
         }
 
         updateCursor()

@@ -751,7 +751,6 @@ class MenuBarController: NSObject {
 
     @objc func toggleHideOnClick() {
         PreferencesManager.shared.hideOnClick.toggle()
-        circularWindow?.updateClickMonitor()
     }
 
     @objc func toggleMirrorView() {
