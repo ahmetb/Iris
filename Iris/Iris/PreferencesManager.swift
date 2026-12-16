@@ -17,6 +17,7 @@ class PreferencesManager {
         static let selectedCameraID = "com.iris.app.selectedCameraID"
         static let launchAtLogin = "com.iris.app.launchAtLogin"
         static let mirrorView = "com.iris.app.mirrorView"
+        static let hideOnClick = "com.iris.app.hideOnClick"
         static let firstLaunch = "com.iris.app.firstLaunch"
         static let toggleHotkeyEnabled = "com.iris.app.toggleHotkeyEnabled"
         static let toggleHotkeyKeyCode = "com.iris.app.toggleHotkeyKeyCode"
@@ -79,6 +80,12 @@ class PreferencesManager {
         set {
             defaults.set(newValue, forKey: Keys.launchAtLogin)
         }
+    }
+
+    // Keep the mirror on screen by default for users who work in other apps alongside it.
+    var hideOnClick: Bool {
+        get { defaults.bool(forKey: Keys.hideOnClick) }
+        set { defaults.set(newValue, forKey: Keys.hideOnClick) }
     }
 
     // MARK: - Mirror View

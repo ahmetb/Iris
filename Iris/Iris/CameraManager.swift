@@ -25,6 +25,8 @@ enum CameraError: Error, LocalizedError {
 class CameraManager: NSObject {
 
     // MARK: - Properties
+    // Queue dismissal behind startup so a quick outside click cannot leave the camera on.
+    private let sessionQueue = DispatchQueue(label: "com.iris.app.capture", qos: .userInitiated)
     private var captureSession: AVCaptureSession?
     private var videoDevice: AVCaptureDevice?
     private var videoInput: AVCaptureDeviceInput?
@@ -195,17 +197,17 @@ class CameraManager: NSObject {
 
     // MARK: - Session Control
     func startSession() {
-        guard let session = captureSession, !session.isRunning else { return }
-
-        DispatchQueue.global(qos: .userInitiated).async {
+        guard let session = captureSession else { return }
+        sessionQueue.async {
+            guard !session.isRunning else { return }
             session.startRunning()
         }
     }
 
     func stopSession() {
-        guard let session = captureSession, session.isRunning else { return }
-
-        DispatchQueue.global(qos: .userInitiated).async {
+        guard let session = captureSession else { return }
+        sessionQueue.async {
+            guard session.isRunning else { return }
             session.stopRunning()
         }
     }
@@ -235,13 +237,13 @@ class CameraManager: NSObject {
     private func rebuildInput(for device: AVCaptureDevice) async throws {
         guard let session = captureSession else { return }
 
-        let wasRunning = session.isRunning
-        if wasRunning {
-            stopSession()
-            // Wait a bit for session to stop
-            try? await Task.sleep(nanoseconds: 100_000_000)
+        try sessionQueue.sync {
+            try replaceInput(on: session, with: device)
         }
+    }
 
+    private func replaceInput(on session: AVCaptureSession, with device: AVCaptureDevice) throws {
+        let newInput = try AVCaptureDeviceInput(device: device)
         session.beginConfiguration()
 
         // Remove old input
@@ -249,8 +251,6 @@ class CameraManager: NSObject {
             session.removeInput(oldInput)
         }
 
-        // Add new input
-        let newInput = try AVCaptureDeviceInput(device: device)
         guard session.canAddInput(newInput) else {
             // Try to restore old input
             if let oldInput = videoInput, session.canAddInput(oldInput) {
@@ -266,9 +266,5 @@ class CameraManager: NSObject {
         // Update references
         self.videoDevice = device
         self.videoInput = newInput
-
-        if wasRunning {
-            startSession()
-        }
     }
 }
