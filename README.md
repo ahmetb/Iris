@@ -96,6 +96,7 @@ The built application will be located at `Iris/build/Release/Iris.app`.
 5. Right-click the icon (or click and hold) to access:
    - Camera selection
    - Mirror View toggle
+   - Hide on Click toggle
    - Launch at login setting
    - Quit option
 

@@ -99,6 +99,7 @@ class MenuBarController: NSObject {
 
     func setWindow(_ window: CircularWindow) {
         self.circularWindow = window
+        window.statusButton = statusItem?.button
     }
 
     // MARK: - Icon Creation
@@ -557,6 +558,15 @@ class MenuBarController: NSObject {
         mirrorItem.state = PreferencesManager.shared.mirrorView ? .on : .off
         menu.addItem(mirrorItem)
 
+        let hideOnClickItem = NSMenuItem(
+            title: "Hide on Click",
+            action: #selector(toggleHideOnClick),
+            keyEquivalent: ""
+        )
+        hideOnClickItem.target = self
+        hideOnClickItem.state = PreferencesManager.shared.hideOnClick ? .on : .off
+        menu.addItem(hideOnClickItem)
+
         menu.addItem(NSMenuItem.separator())
 
         // Launch at login
@@ -738,6 +748,10 @@ class MenuBarController: NSObject {
                 }
             }
         }
+    }
+
+    @objc func toggleHideOnClick() {
+        PreferencesManager.shared.hideOnClick.toggle()
     }
 
     @objc func toggleMirrorView() {

@@ -11,6 +11,9 @@ Create a custom NSWindow that displays the camera feed in a circular shape, rema
 - Support window dragging
 - Clean visual appearance
 
+## Hide on Click
+When enabled from the context menu (off by default), a press outside the circle hides the window and stops the camera. A global mouse-down monitor is installed while the window is visible, and presses in the transparent corners are handled in `mouseDown`.
+
 ## Architecture
 
 ### CircularWindow Class
