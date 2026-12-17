@@ -6,6 +6,7 @@ class CircularWindow: NSWindow {
     private let circularView: ResizableCircularView
     private var cameraManager: CameraManager
     private var outsideClickMonitor: Any?
+    weak var statusButton: NSStatusBarButton?
 
     // Menu provider for right-click context menu
     var menuProvider: (() -> NSMenu?)?
@@ -71,9 +72,10 @@ class CircularWindow: NSWindow {
             outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
                 matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
             ) { [weak self] _ in
-                if PreferencesManager.shared.hideOnClick {
-                    self?.hide()
-                }
+                guard let self, PreferencesManager.shared.hideOnClick else { return }
+                // Let the menu bar button handle mouse-up so it doesn't reopen a mirror we just hid.
+                if statusButton?.window?.frame.contains(NSEvent.mouseLocation) == true { return }
+                hide()
             }
         }
 
